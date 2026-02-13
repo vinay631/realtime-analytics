@@ -1,6 +1,6 @@
-# Real-Time Analytics Platform - Docker Infrastructure
+# Real-Time Analytics Platform
 
-Complete Docker Compose setup for learning real-time data engineering concepts.
+This is me learning to "vibe code" a realtime analytics platform.
 
 ## Architecture Overview
 
