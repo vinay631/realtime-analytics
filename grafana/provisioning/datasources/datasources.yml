@@ -1,0 +1,49 @@
+# =============================================================================
+# Grafana Datasources Configuration
+# =============================================================================
+
+apiVersion: 1
+
+datasources:
+  # ---------------------------------------------------------------------------
+  # TimescaleDB (PostgreSQL)
+  # ---------------------------------------------------------------------------
+  - name: TimescaleDB
+    type: postgres
+    uid: timescaledb
+    url: timescaledb:5432
+    user: analytics
+    database: analytics
+    isDefault: true
+    jsonData:
+      sslmode: disable
+      maxOpenConns: 10
+      maxIdleConns: 5
+      connMaxLifetime: 14400
+      postgresVersion: 1500  # PostgreSQL 15
+      timescaledb: true
+    secureJsonData:
+      password: analytics_password
+
+  # ---------------------------------------------------------------------------
+  # Redis
+  # ---------------------------------------------------------------------------
+  - name: Redis
+    type: redis-datasource
+    uid: redis
+    url: redis://redis:6379
+    jsonData:
+      client: standalone
+      poolSize: 5
+    secureJsonData: {}
+
+  # ---------------------------------------------------------------------------
+  # Prometheus (if you add it later for Kafka metrics)
+  # ---------------------------------------------------------------------------
+  # - name: Prometheus
+  #   type: prometheus
+  #   uid: prometheus
+  #   url: http://prometheus:9090
+  #   isDefault: false
+  #   jsonData:
+  #     timeInterval: 15s

@@ -1,0 +1,266 @@
+version: '3.8'
+
+# =============================================================================
+# Real-Time Analytics Platform - Docker Compose Setup
+# =============================================================================
+# Services:
+#   - Kafka (KRaft mode - no Zookeeper needed)
+#   - Kafka UI
+#   - Redis (with RedisInsight)
+#   - TimescaleDB
+#   - MinIO (S3-compatible storage)
+#   - Grafana
+# =============================================================================
+
+services:
+  # ===========================================================================
+  # MESSAGE BROKER - Apache Kafka (KRaft Mode)
+  # ===========================================================================
+  kafka:
+    image: apache/kafka:latest
+    container_name: kafka
+    ports:
+      - "9092:9092"      # External clients
+      - "9094:9094"      # Internal Docker network
+    environment:
+      # KRaft settings (no Zookeeper)
+      - KAFKA_NODE_ID=1
+      - KAFKA_PROCESS_ROLES=broker,controller
+      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:9093
+      - KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
+
+      # Listener configuration
+      - KAFKA_LISTENERS=PLAINTEXT://:9094,CONTROLLER://:9093,EXTERNAL://:9092
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9094,EXTERNAL://localhost:9092
+      - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      - KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+
+      # Cluster settings
+      - CLUSTER_ID=MkU3OEVBNTcwNTJENDM2Qk
+
+      # Topic defaults
+      - KAFKA_AUTO_CREATE_TOPICS_ENABLE=true
+      - KAFKA_NUM_PARTITIONS=3
+      - KAFKA_DEFAULT_REPLICATION_FACTOR=1
+
+      # Performance tuning
+      - KAFKA_LOG_RETENTION_HOURS=168
+      - KAFKA_LOG_SEGMENT_BYTES=1073741824
+      - KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS=300000
+
+      # Allow plaintext
+      - ALLOW_PLAINTEXT_LISTENER=yes
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9094 --list || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - analytics-network
+
+  # ===========================================================================
+  # KAFKA MANAGEMENT UI
+  # ===========================================================================
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    ports:
+      - "8080:8080"
+    environment:
+      - KAFKA_CLUSTERS_0_NAME=local
+      - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=kafka:9094
+      - KAFKA_CLUSTERS_0_METRICS_PORT=9997
+      - DYNAMIC_CONFIG_ENABLED=true
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - analytics-network
+
+  # ===========================================================================
+  # INIT CONTAINER - Create Kafka Topics
+  # ===========================================================================
+  kafka-init:
+    image: apache/kafka:latest
+    container_name: kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    command: ["/bin/bash", "-c", "export PATH=/opt/kafka/bin:$PATH; echo 'Creating Kafka topics...'; /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9094 --create --if-not-exists --topic clicks --partitions 6 --replication-factor 1 --config retention.ms=604800000 --config cleanup.policy=delete; /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9094 --create --if-not-exists --topic sales --partitions 3 --replication-factor 1 --config retention.ms=2592000000 --config cleanup.policy=delete; /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9094 --create --if-not-exists --topic inventory --partitions 3 --replication-factor 1 --config retention.ms=604800000 --config cleanup.policy=delete; /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9094 --create --if-not-exists --topic dlq --partitions 1 --replication-factor 1 --config retention.ms=2592000000; /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9094 --create --if-not-exists --topic metrics-realtime --partitions 3 --replication-factor 1 --config retention.ms=86400000; echo 'Topics created successfully!'; /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9094 --list"]
+    networks:
+      - analytics-network
+
+  # ===========================================================================
+  # CACHE / HOT STORAGE - Redis
+  # ===========================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --save 60 1000
+      --save 300 10
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - analytics-network
+
+  # ===========================================================================
+  # REDIS MANAGEMENT UI
+  # ===========================================================================
+  redis-insight:
+    image: redislabs/redisinsight:latest
+    container_name: redis-insight
+    ports:
+      - "5540:5540"
+    volumes:
+      - redis_insight_data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - analytics-network
+
+  # ===========================================================================
+  # TIME-SERIES DATABASE - TimescaleDB
+  # ===========================================================================
+  timescaledb:
+    image: timescale/timescaledb:latest-pg15
+    container_name: timescaledb
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=analytics
+      - POSTGRES_PASSWORD=analytics_password
+      - POSTGRES_DB=analytics
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+      - ./init-scripts/timescaledb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analytics -d analytics"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - analytics-network
+
+  # ===========================================================================
+  # OBJECT STORAGE - MinIO (S3-Compatible)
+  # ===========================================================================
+  minio:
+    image: minio/minio:latest
+    container_name: minio
+    ports:
+      - "9002:9000"   # API
+      - "9001:9001"   # Console
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin123
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - analytics-network
+
+  # ===========================================================================
+  # MINIO INIT - Create Buckets
+  # ===========================================================================
+  minio-init:
+    image: minio/mc:latest
+    container_name: minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      "
+      echo 'Configuring MinIO client...'
+      mc alias set myminio http://minio:9000 minioadmin minioadmin123
+      
+      echo 'Creating buckets...'
+      mc mb --ignore-existing myminio/analytics-raw
+      mc mb --ignore-existing myminio/analytics-processed
+      mc mb --ignore-existing myminio/analytics-curated
+      mc mb --ignore-existing myminio/checkpoints
+      
+      echo 'Setting bucket policies...'
+      mc anonymous set download myminio/analytics-curated
+      
+      echo 'Buckets created successfully!'
+      mc ls myminio
+      "
+    networks:
+      - analytics-network
+
+  # ===========================================================================
+  # DASHBOARDS - Grafana
+  # ===========================================================================
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_INSTALL_PLUGINS=grafana-clock-panel,grafana-simple-json-datasource,redis-datasource
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - analytics-network
+
+# =============================================================================
+# NETWORKS
+# =============================================================================
+networks:
+  analytics-network:
+    driver: bridge
+    name: analytics-network
+
+# =============================================================================
+# VOLUMES
+# =============================================================================
+volumes:
+  kafka_data:
+    driver: local
+  redis_data:
+    driver: local
+  redis_insight_data:
+    driver: local
+  timescale_data:
+    driver: local
+  minio_data:
+    driver: local
+  grafana_data:
+    driver: local

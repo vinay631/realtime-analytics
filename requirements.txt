@@ -1,0 +1,78 @@
+# =============================================================================
+# Real-Time Analytics Platform - Python Dependencies
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Kafka Clients
+# -----------------------------------------------------------------------------
+confluent-kafka>=2.3.0      # High-performance Kafka client
+aiokafka>=0.10.0            # Async Kafka client
+
+# -----------------------------------------------------------------------------
+# Stream Processing
+# -----------------------------------------------------------------------------
+bytewax>=0.19.0             # Python-native stream processing
+# apache-flink>=1.18.0      # Uncomment for PyFlink (larger install)
+
+# -----------------------------------------------------------------------------
+# Databases
+# -----------------------------------------------------------------------------
+psycopg2-binary>=2.9.9      # PostgreSQL/TimescaleDB sync client
+asyncpg>=0.29.0             # PostgreSQL async client
+sqlalchemy>=2.0.0           # SQL toolkit and ORM
+redis>=5.0.0                # Redis client
+aioredis>=2.0.0             # Async Redis client (included in redis>=4.2)
+
+# -----------------------------------------------------------------------------
+# Object Storage
+# -----------------------------------------------------------------------------
+boto3>=1.34.0               # AWS S3 / MinIO client
+s3fs>=2024.2.0              # S3 filesystem interface
+
+# -----------------------------------------------------------------------------
+# Data Processing
+# -----------------------------------------------------------------------------
+pandas>=2.2.0               # Data manipulation
+polars>=0.20.0              # Fast DataFrame library
+pyarrow>=15.0.0             # Parquet read/write, Arrow format
+duckdb>=0.10.0              # Analytical SQL engine
+deltalake>=0.15.0           # Delta Lake Python bindings
+
+# -----------------------------------------------------------------------------
+# Data Generation
+# -----------------------------------------------------------------------------
+faker>=22.0.0               # Realistic fake data generation
+
+# -----------------------------------------------------------------------------
+# Serialization
+# -----------------------------------------------------------------------------
+fastavro>=1.9.0             # Fast Avro serialization
+orjson>=3.9.0               # Fast JSON serialization
+
+# -----------------------------------------------------------------------------
+# Orchestration (choose one)
+# -----------------------------------------------------------------------------
+dagster>=1.6.0              # Modern data orchestrator
+# prefect>=2.14.0           # Alternative orchestrator
+
+# -----------------------------------------------------------------------------
+# Monitoring & Observability
+# -----------------------------------------------------------------------------
+structlog>=24.1.0           # Structured logging
+prometheus-client>=0.19.0   # Metrics export
+
+# -----------------------------------------------------------------------------
+# Testing
+# -----------------------------------------------------------------------------
+pytest>=8.0.0               # Testing framework
+pytest-asyncio>=0.23.0      # Async test support
+testcontainers>=3.7.0       # Docker containers for testing
+
+# -----------------------------------------------------------------------------
+# Development Tools
+# -----------------------------------------------------------------------------
+ipython>=8.21.0             # Enhanced Python shell
+rich>=13.7.0                # Beautiful terminal output
+python-dotenv>=1.0.0        # Load .env files
+httpx>=0.26.0               # Modern HTTP client
+typer>=0.9.0                # CLI framework
