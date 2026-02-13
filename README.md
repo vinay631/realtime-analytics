@@ -8,13 +8,13 @@ This is me learning to "vibe code" a realtime analytics platform.
 ┌─────────────────────────────────────────────────────────────────┐
 │                         SERVICES                                │
 ├─────────────────────────────────────────────────────────────────┤
-│  Kafka (9092)          │  Message broker for event streaming   │
-│  Kafka UI (8080)       │  Visual Kafka management              │
-│  Redis (6379)          │  Hot storage / caching                │
-│  RedisInsight (5540)   │  Redis management UI                  │
-│  TimescaleDB (5432)    │  Time-series database                 │
-│  MinIO (9000/9001)     │  S3-compatible object storage         │
-│  Grafana (3000)        │  Dashboards and visualization         │
+│  Kafka (9092)          │  Message broker for event streaming    │
+│  Kafka UI (8080)       │  Visual Kafka management               │
+│  Redis (6379)          │  Hot storage / caching                 │
+│  RedisInsight (5540)   │  Redis management UI                   │
+│  TimescaleDB (5432)    │  Time-series database                  │
+│  MinIO (9000/9001)     │  S3-compatible object storage          │
+│  Grafana (3000)        │  Dashboards and visualization          │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
